@@ -12,9 +12,10 @@ import { renderPlayersGrid, showPlayerModal } from './dashboard.js';
 import { renderWeeklyView } from './weekly.js';
 import { renderTopHeroesView } from './heroes.js';
 import { renderSynergyView } from './synergy.js';
+import { renderMatchesView } from './matches.js';
 
 const state = {
-  currentTab: 'ranking', // 'ranking' | 'weekly' | 'synergy' | 'heroes'
+  currentTab: 'ranking', // 'ranking' | 'weekly' | 'synergy' | 'heroes' | 'matches'
   eloSortBy: 'current',  // 'current' | 'max'
   periodDays: 7,         // 7 | 30 | 90
   selectedSynergyPlayerId: null,
@@ -250,6 +251,9 @@ function renderCurrentView() {
   } else if (state.currentTab === 'heroes') {
     elements.contentArea.className = '';
     renderTopHeroesView(state.playersData, elements.contentArea, state.periodDays, handlePeriodChange);
+  } else if (state.currentTab === 'matches') {
+    elements.contentArea.className = '';
+    renderMatchesView(state.playersData, elements.contentArea);
   }
 }
 
