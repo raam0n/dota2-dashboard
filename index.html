@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Dota 2 Group Dashboard</title>
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css?v=2">
 </head>
 <body>
 
@@ -50,6 +50,12 @@
       </button>
     </div>
   </header>
+
+  <!-- Barra de Estado En Vivo -->
+  <section class="live-status-bar" id="liveStatusBar">
+    <span class="live-time-stamp">--:--</span>
+    <span class="live-idle-text">⚔️ Verificando partidas en curso...</span>
+  </section>
 
   <!-- Barra de Ordenamiento para Ranking -->
   <section class="ranking-toolbar" id="rankingToolbar">
@@ -124,6 +130,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js"></script>
+  <script type="module" src="js/app.js?v=2"></script>
 </body>
 </html>

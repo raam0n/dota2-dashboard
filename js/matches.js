@@ -1,4 +1,4 @@
-import { getRankTierName } from './api.js';
+import { getRankTierName } from './api.js?v=2';
 
 function formatMatchDateTime(unixSeconds) {
   if (!unixSeconds) return 'Fecha desconocida';

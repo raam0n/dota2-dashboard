@@ -306,3 +306,50 @@ export async function getPlayerStats(accountId, forceRefresh = false) {
     matches
   };
 }
+
+/**
+ * Obtiene partidas en vivo desde OpenDota (/live) y filtra las que tienen jugadores del grupo
+ */
+export async function fetchLiveMatches(playerIds) {
+  try {
+    const [res, heroesMap] = await Promise.all([
+      fetch(`${CONFIG.API_BASE_URL}/live`),
+      getHeroesMap()
+    ]);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const liveGames = await res.json();
+    if (!Array.isArray(liveGames)) return [];
+
+    const idSet = new Set(playerIds.map(Number));
+    const groupLive = [];
+
+    for (const game of liveGames) {
+      if (!Array.isArray(game.players)) continue;
+      const matchedPlayers = game.players.filter(p => idSet.has(Number(p.account_id)));
+      if (matchedPlayers.length > 0) {
+        groupLive.push({
+          matchId: game.match_id,
+          gameTime: game.game_time || 0,
+          radiantScore: game.radiant_score ?? 0,
+          direScore: game.dire_score ?? 0,
+          averageMmr: game.average_mmr || 0,
+          players: matchedPlayers.map(p => {
+            const hero = heroesMap.get(p.hero_id) || { name: `Hero #${p.hero_id}`, img: '' };
+            return {
+              accountId: Number(p.account_id),
+              heroId: p.hero_id,
+              heroName: hero.name,
+              heroImg: hero.img,
+              isRadiant: p.team === 0
+            };
+          })
+        });
+      }
+    }
+
+    return groupLive;
+  } catch (err) {
+    console.warn('Error consultando partidas en vivo:', err);
+    return [];
+  }
+}

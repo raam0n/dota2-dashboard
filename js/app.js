@@ -6,13 +6,14 @@ import {
   saveDisabledPlayerIds, 
   saveActivePlayerIds, 
   getPlayerStats,
-  getHeroesMap
-} from './api.js';
+  getHeroesMap,
+  fetchLiveMatches
+} from './api.js?v=2';
 import { renderPlayersGrid, showPlayerModal } from './dashboard.js';
 import { renderWeeklyView } from './weekly.js';
 import { renderTopHeroesView } from './heroes.js';
 import { renderSynergyView } from './synergy.js';
-import { renderMatchesView } from './matches.js';
+import { renderMatchesView } from './matches.js?v=2';
 
 const state = {
   currentTab: 'ranking', // 'ranking' | 'weekly' | 'synergy' | 'heroes' | 'matches'
@@ -27,6 +28,7 @@ const state = {
 
 const elements = {
   contentArea: document.getElementById('contentArea'),
+  liveStatusBar: document.getElementById('liveStatusBar'),
   rankingToolbar: document.getElementById('rankingToolbar'),
   sortBtns: document.querySelectorAll('.sort-btn'),
   navTabs: document.querySelectorAll('.nav-tab'),
@@ -54,6 +56,8 @@ const elements = {
 async function init() {
   setupEventListeners();
   await loadAllData(false);
+  updateLiveStatus();
+  setInterval(updateLiveStatus, 60000);
   startPolling();
 }
 
@@ -82,7 +86,7 @@ function setupEventListeners() {
   elements.refreshBtn.addEventListener('click', async () => {
     elements.refreshBtn.disabled = true;
     elements.refreshBtn.innerHTML = '🔄 Cargando...';
-    await loadAllData(true);
+    await Promise.all([loadAllData(true), updateLiveStatus()]);
     elements.refreshBtn.disabled = false;
     elements.refreshBtn.innerHTML = '🔄 Refrescar';
   });
@@ -357,3 +361,58 @@ function startPolling() {
 }
 
 window.addEventListener('DOMContentLoaded', init);
+
+async function updateLiveStatus() {
+  if (!elements.liveStatusBar) return;
+
+  const now = new Date();
+  const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  const liveGames = await fetchLiveMatches(state.playerIds);
+
+  if (!liveGames || liveGames.length === 0) {
+    elements.liveStatusBar.className = 'live-status-bar';
+    elements.liveStatusBar.innerHTML = `
+      <span class="live-time-stamp">${timeStr}</span>
+      <span class="live-idle-text">⚔️ No hay partidas en curso en este momento (monitoreando en vivo)</span>
+    `;
+    return;
+  }
+
+  const nameMap = new Map();
+  state.playersData.forEach(p => {
+    if (p) nameMap.set(Number(p.accountId), p.name);
+  });
+
+  elements.liveStatusBar.className = 'live-status-bar live-status-bar--active';
+  elements.liveStatusBar.innerHTML = `
+    <div class="live-active-header">
+      <span class="live-badge"><span class="live-dot"></span> EN VIVO</span>
+      <span class="live-time-stamp">${timeStr}</span>
+    </div>
+    <div class="live-games-list">
+      ${liveGames.map(g => {
+        const mins = Math.floor((g.gameTime || 0) / 60);
+        const secs = String((g.gameTime || 0) % 60).padStart(2, '0');
+        const playersHtml = g.players.map(p => {
+          const pName = nameMap.get(p.accountId) || `Player #${p.accountId}`;
+          return `
+            <span class="live-player-pill">
+              ${p.heroImg ? `<img src="${p.heroImg}" alt="${p.heroName}" class="live-hero-img">` : ''}
+              <strong>${pName}</strong> (${p.heroName})
+            </span>
+          `;
+        }).join('');
+        return `
+          <div class="live-game-item">
+            <div class="live-game-players">${playersHtml}</div>
+            <div class="live-game-meta">
+              <span>⏱ ${mins}:${secs}</span>
+              <span>⚔️ ${g.radiantScore} - ${g.direScore}</span>
+              ${g.averageMmr ? `<span>~${g.averageMmr} MMR</span>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('')}
+    </div>
+  `;
+}
