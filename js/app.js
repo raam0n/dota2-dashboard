@@ -9,7 +9,7 @@ import {
   getHeroesMap,
   fetchLiveMatches
 } from './api.js?v=2';
-import { renderPlayersGrid, showPlayerModal } from './dashboard.js';
+import { renderPlayersGrid, showPlayerModal } from './dashboard.js?v=3';
 import { renderWeeklyView } from './weekly.js';
 import { renderTopHeroesView } from './heroes.js';
 import { renderSynergyView } from './synergy.js';
@@ -237,7 +237,7 @@ function renderCurrentView() {
   if (state.isLoading) return;
 
   if (state.currentTab === 'ranking') {
-    elements.contentArea.className = 'cards-grid';
+    elements.contentArea.className = 'ranking-list-container';
     renderPlayersGrid(state.playersData, elements.contentArea, onCardClick, onRemovePlayer, state.eloSortBy);
   } else if (state.currentTab === 'weekly') {
     elements.contentArea.className = '';

@@ -180,212 +180,279 @@ body {
   box-shadow: 0 2px 6px rgba(220, 38, 38, 0.35);
 }
 
-/* Tarjetas */
-.cards-grid {
+/* Listado de Ranking (Tabla) */
+.ranking-list-container {
   width: 100%;
   max-width: 1440px;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 16px;
 }
 
-.player-card {
-  width: 460px;
-  background-color: #16181e;
-  border-radius: 8px;
-  padding: 16px;
-  position: relative;
-  overflow: hidden;
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+.ranking-table-wrapper {
+  width: 100%;
+  background-color: #13151b;
   border: 1px solid rgba(255, 255, 255, 0.08);
-  transition: transform 0.15s ease;
+  border-radius: 10px;
+  overflow-x: auto;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+}
+
+.ranking-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 960px;
+}
+
+.ranking-table thead tr {
+  background: rgba(255, 255, 255, 0.045);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.ranking-table th {
+  padding: 13px 14px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #8b949e;
+  text-transform: uppercase;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.ranking-table td {
+  padding: 10px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  vertical-align: middle;
+}
+
+.ranking-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.ranking-row {
   cursor: pointer;
+  transition: background-color 0.15s ease;
 }
 
-.player-card:hover {
-  transform: translateY(-2px);
-  background-color: #1a1d24;
+.ranking-row:hover {
+  background-color: rgba(255, 255, 255, 0.045);
 }
 
-.player-card.rank-1 {
-  border-color: #ffd700;
-  box-shadow: inset 0 0 5px #ffd700, 0 4px 15px rgba(0, 0, 0, 0.6);
+.ranking-table th.col-pos,
+.ranking-table td.col-pos {
+  width: 68px;
+  text-align: center;
 }
 
-.player-card.rank-2 {
-  border-color: #d1d5db;
-  box-shadow: inset 0 0 5px #d1d5db, 0 4px 15px rgba(0, 0, 0, 0.6);
+.ranking-table th.col-mmr,
+.ranking-table td.col-mmr,
+.ranking-table th.col-streak,
+.ranking-table td.col-streak,
+.ranking-table th.col-last-match,
+.ranking-table td.col-last-match {
+  text-align: center;
+  white-space: nowrap;
 }
 
-.player-card.rank-3 {
-  border-color: #cd7f32;
-  box-shadow: inset 0 0 5px #cd7f32, 0 4px 15px rgba(0, 0, 0, 0.6);
+.ranking-table th.col-actions,
+.ranking-table td.col-actions {
+  width: 40px;
+  text-align: center;
+  padding: 8px 10px 8px 4px;
 }
 
-.position-stamp {
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 32px;
-  height: 28px;
-  display: flex;
+.pos-badge {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
+  min-width: 38px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 0.8rem;
   font-weight: 800;
-  font-size: 1.25rem;
-  border-radius: 0 0 0 10px;
+  font-variant-numeric: tabular-nums;
 }
 
-.stamp-1 { background: #ffd700; color: #000; }
-.stamp-2 { background: #d1d5db; color: #000; }
-.stamp-3 { background: #cd7f32; color: #000; }
-.stamp-other { background: #262626; color: #777; }
+.pos-badge-1 {
+  background: #facc15;
+  color: #111;
+}
 
-.card-header {
+.pos-badge-2 {
+  background: #e5e7eb;
+  color: #111;
+}
+
+.pos-badge-3 {
+  background: #cd7f32;
+  color: #111;
+}
+
+.pos-badge-other {
+  background: rgba(255, 255, 255, 0.06);
+  color: #8b949e;
+}
+
+.ranking-player-cell {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-bottom: 8px;
-  padding-right: 35px;
+  gap: 10px;
+  min-width: 160px;
 }
 
-.card-avatar {
-  width: 44px;
-  height: 44px;
-  border-radius: 6px;
+.ranking-avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 5px;
   object-fit: cover;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.12);
 }
 
-.card-title-col {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  overflow: hidden;
-}
-
-.player-name {
-  font-size: 1.3rem;
-  font-weight: 800;
-  color: #fff;
+.ranking-player-name {
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: #f3f4f6;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  max-width: 220px;
 }
 
-.rank-badge {
-  font-size: 0.75rem;
-  color: #f59e0b;
-  font-weight: 700;
-}
-
-.card-stats-row {
-  font-size: 1.05rem;
-  color: #999;
-  margin-bottom: 6px;
-}
-
-.elo-now {
-  color: #ef4444;
-  font-weight: 800;
-  font-size: 1.15rem;
-}
-
-.elo-max {
-  color: #eee;
-  font-weight: 700;
-}
-
-.elo-max.elo-active-sort {
-  color: #fbbf24;
-  font-weight: 800;
-  font-size: 1.15rem;
-}
-
-.card-last-match-row {
-  font-size: 0.85rem;
-  color: #aaa;
-  margin-bottom: 8px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.meta-separator { color: #555; }
-.streak-indicator { font-weight: 800; }
-.green { color: #22c55e !important; }
-.red { color: #ef4444 !important; }
-
-/* Desplegable de últimas partidas */
-.card-civs-toggle {
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 6px;
-  padding: 5px 10px;
-  font-size: 0.88rem;
-  color: #aaa;
-  cursor: pointer;
+.ranking-medal-cell {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  white-space: nowrap;
 }
 
-.card-civs-toggle.open {
-  margin-bottom: 8px;
-  border-color: rgba(220, 38, 38, 0.5);
-}
-
-.toggle-arrow {
-  font-size: 0.72rem;
-  color: #f59e0b;
-}
-
-.civs-icons-row {
-  display: flex;
-  gap: 7px;
-  overflow-x: auto;
-  padding: 4px 2px;
-}
-
-.civs-icons-row.hidden { display: none; }
-
-.last-match-col {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
+.medal-icon-stack {
+  position: relative;
+  width: 32px;
+  height: 32px;
   flex-shrink: 0;
 }
 
-.hero-shield-icon {
-  width: 36px;
-  height: 28px;
-  border-radius: 4px;
-  object-fit: cover;
-  background: #111;
-}
-
-.hero-win { border: 2px solid #22c55e; }
-.hero-loss { border: 2px solid #ef4444; }
-
-.match-kda-mini {
-  font-size: 0.68rem;
-  font-weight: 700;
-  font-family: monospace;
-}
-
-.remove-player-btn {
+.medal-base-img,
+.medal-star-img {
   position: absolute;
-  bottom: 8px;
-  right: 10px;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.ranking-medal-name {
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.medal-tier-0 { color: #9ca3af; }
+.medal-tier-1 { color: #a3e635; }
+.medal-tier-2 { color: #d97706; }
+.medal-tier-3 { color: #38bdf8; }
+.medal-tier-4 { color: #2dd4bf; }
+.medal-tier-5 { color: #f87171; }
+.medal-tier-6 { color: #c084fc; }
+.medal-tier-7 { color: #fbbf24; }
+.medal-tier-8 { color: #fb923c; }
+
+.ranking-mmr-val {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #3b82f6;
+  font-variant-numeric: tabular-nums;
+}
+
+.ranking-mmr-val.ranking-mmr-max {
+  color: #fbbf24;
+}
+
+.ranking-streak {
+  font-size: 0.88rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.ranking-streak-neutral {
+  color: #6b7280;
+  font-weight: 600;
+}
+
+.ranking-last-date {
+  font-size: 0.84rem;
+  color: #9ca3af;
+  font-variant-numeric: tabular-nums;
+}
+
+.hero-matches-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+
+.hero-match-box {
+  width: 34px;
+  height: 34px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 2px;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.hero-match-box:hover {
+  transform: scale(1.18);
+  z-index: 2;
+}
+
+.hero-match-win {
+  border: 2px solid #22c55e;
+  background: rgba(34, 197, 94, 0.16);
+  box-shadow: 0 0 6px rgba(34, 197, 94, 0.25);
+}
+
+.hero-match-loss {
+  border: 2px solid #ef4444;
+  background: rgba(239, 68, 68, 0.16);
+  box-shadow: 0 0 6px rgba(239, 68, 68, 0.25);
+}
+
+.hero-face-img {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+  display: block;
+  border-radius: 3px;
+}
+
+.no-matches-text {
+  font-size: 0.8rem;
+  color: #6b7280;
+  font-style: italic;
+}
+
+.row-remove-btn {
   background: transparent;
   border: none;
-  color: #555;
-  font-size: 1.2rem;
+  color: #4b5563;
+  font-size: 1.15rem;
+  line-height: 1;
+  padding: 4px 6px;
+  border-radius: 4px;
   cursor: pointer;
+  transition: color 0.15s ease, background 0.15s ease;
 }
 
-.remove-player-btn:hover { color: #ef4444; }
+.row-remove-btn:hover {
+  color: #ef4444;
+  background: rgba(239, 68, 68, 0.12);
+}
+
+.green { color: #22c55e !important; }
+.red { color: #ef4444 !important; }
 
 /* Vistas adicionales */
 .view-container {

@@ -1,7 +1,36 @@
-const expandedCardsMatches = new Set();
+/**
+ * Genera el HTML de la medalla de Dota 2 (ícono + estrellas + nombre)
+ */
+function buildMedalHtml(player) {
+  const rankTier = player.rankTier || 0;
+  const tier = Math.floor(rankTier / 10);
+  const stars = rankTier % 10;
+  const tierClass = tier >= 1 && tier <= 8 ? `medal-tier-${tier}` : 'medal-tier-0';
+
+  const medalIconUrl = `https://www.opendota.com/assets/images/dota2/rank_icons/rank_icon_${tier}.png`;
+  const starIconUrl = tier >= 1 && tier <= 7 && stars >= 1 && stars <= 5
+    ? `https://www.opendota.com/assets/images/dota2/rank_icons/rank_star_${stars}.png`
+    : '';
+
+  return `
+    <div class="ranking-medal-cell">
+      <div class="medal-icon-stack" aria-hidden="true">
+        <img
+          src="${medalIconUrl}"
+          class="medal-base-img"
+          alt=""
+          loading="lazy"
+          onerror="this.parentElement.style.display='none';"
+        />
+        ${starIconUrl ? `<img src="${starIconUrl}" class="medal-star-img" alt="" loading="lazy" onerror="this.style.display='none';" />` : ''}
+      </div>
+      <span class="ranking-medal-name ${tierClass}">${player.rankTierName}</span>
+    </div>
+  `;
+}
 
 /**
- * Renderiza la grilla de tarjetas de jugadores de Dota 2
+ * Renderiza el listado en tabla de jugadores de Dota 2 con sus últimas partidas
  */
 export function renderPlayersGrid(playersData, container, onCardClick, onRemovePlayer, sortBy = 'current') {
   const sorted = [...playersData.filter(Boolean)].sort((a, b) => {
@@ -20,108 +49,127 @@ export function renderPlayersGrid(playersData, container, onCardClick, onRemoveP
 
   container.innerHTML = '';
 
+  const wrapper = document.createElement('div');
+  wrapper.className = 'ranking-table-wrapper';
+
+  const table = document.createElement('table');
+  table.className = 'ranking-table';
+  table.innerHTML = `
+    <thead>
+      <tr>
+        <th class="col-pos">POS</th>
+        <th class="col-player">JUGADOR</th>
+        <th class="col-medal">MEDALLA ACTUAL</th>
+        <th class="col-mmr">${sortBy === 'max' ? 'MMR MÁX' : 'MMR'}</th>
+        <th class="col-streak">RACHA</th>
+        <th class="col-last-match">ÚLT. PARTIDA</th>
+        <th class="col-heroes">ÚLTIMAS PARTIDAS (HÉROES)</th>
+        <th class="col-actions"></th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  `;
+
+  const tbody = table.querySelector('tbody');
+
   sorted.forEach((player, index) => {
     const rank = index + 1;
-    let rankClass = '';
-    let stampClass = 'stamp-other';
+    let posClass = 'pos-badge-other';
+    if (rank === 1) posClass = 'pos-badge-1';
+    else if (rank === 2) posClass = 'pos-badge-2';
+    else if (rank === 3) posClass = 'pos-badge-3';
 
-    if (rank === 1) {
-      rankClass = 'rank-1';
-      stampClass = 'stamp-1';
-    } else if (rank === 2) {
-      rankClass = 'rank-2';
-      stampClass = 'stamp-2';
-    } else if (rank === 3) {
-      rankClass = 'rank-3';
-      stampClass = 'stamp-3';
-    }
+    // MMR mostrado según ordenamiento activo
+    const displayedMmr = sortBy === 'max'
+      ? (player.maxElo || 'N/A')
+      : (player.currentElo || 'N/A');
+    const mmrTooltip = `MMR Estimado: ${player.currentElo || 'N/A'} • MMR Máx: ${player.maxElo || 'N/A'}`;
+    const mmrClass = sortBy === 'max' ? 'ranking-mmr-val ranking-mmr-max' : 'ranking-mmr-val';
 
     // Racha
-    let rachaHtml = 'Racha: <span style="color:#777;">0</span>';
+    let streakHtml = '<span class="ranking-streak-neutral">-</span>';
     if (player.streak !== 0) {
       const isWinStreak = player.streak > 0;
       const streakArrow = isWinStreak ? '↑' : '↓';
       const streakColor = isWinStreak ? 'green' : 'red';
-      rachaHtml = `Racha: <span class="streak-indicator ${streakColor}">${streakArrow}${Math.abs(player.streak)}</span>`;
+      streakHtml = `<span class="ranking-streak ${streakColor}">${streakArrow}${Math.abs(player.streak)}</span>`;
     }
 
-    // Últimas 10 partidas con foto del héroe + resultado
+    // Últimas 10 partidas con la carita del héroe y recuadro verde/rojo
     const recentMatchesHtml = player.matches.slice(0, 10).map(m => {
-      const borderClass = m.won ? 'hero-win' : 'hero-loss';
-      const tooltip = `${m.heroName} • ${m.won ? 'Victoria' : 'Derrota'} • KDA: ${m.kda}`;
+      const resultClass = m.won ? 'hero-match-win' : 'hero-match-loss';
+      const dateStr = m.started ? new Date(m.started * 1000).toLocaleDateString('es-AR') : '';
+      const tooltip = `${m.heroName} • ${m.won ? 'Victoria' : 'Derrota'} • KDA: ${m.kda}${dateStr ? ` • ${dateStr}` : ''}`;
       return `
-        <div class="last-match-col" title="${tooltip}">
-          <img 
-            src="${m.heroIcon || m.heroImg || 'assets/icons/dota2-logo.png'}" 
-            class="hero-shield-icon ${borderClass}" 
+        <div class="hero-match-box ${resultClass}" title="${tooltip}">
+          <img
+            src="${m.heroIcon || m.heroImg || 'assets/icons/dota2-logo.png'}"
+            class="hero-face-img"
             alt="${m.heroName}"
+            loading="lazy"
             onerror="this.onerror=null;this.src='assets/icons/dota2-logo.png';"
           />
-          <span class="match-kda-mini ${m.won ? 'green' : 'red'}">${m.kills}/${m.deaths}</span>
         </div>
       `;
     }).join('');
 
-    const isExpanded = expandedCardsMatches.has(player.accountId);
-
-    const card = document.createElement('div');
-    card.className = `player-card ${rankClass}`;
-    card.innerHTML = `
-      <div class="position-stamp ${stampClass}">${rank}</div>
-      <div class="card-header">
-        <img src="${player.avatar}" class="card-avatar" alt="${player.name}" onerror="this.onerror=null;this.src='assets/icons/dota2-logo.png';">
-        <div class="card-title-col">
-          <span class="player-name" title="${player.name}">${player.name}</span>
-          <span class="rank-badge">${player.rankTierName}</span>
+    const tr = document.createElement('tr');
+    tr.className = `ranking-row${rank <= 3 ? ` ranking-row-top-${rank}` : ''}`;
+    tr.innerHTML = `
+      <td class="col-pos">
+        <span class="pos-badge ${posClass}">#${rank}</span>
+      </td>
+      <td class="col-player">
+        <div class="ranking-player-cell">
+          <img
+            src="${player.avatar}"
+            class="ranking-avatar"
+            alt="${player.name}"
+            loading="lazy"
+            onerror="this.onerror=null;this.src='assets/icons/dota2-logo.png';"
+          />
+          <span class="ranking-player-name" title="${player.name}">${player.name}</span>
         </div>
-      </div>
-      <div class="card-stats-row">
-        MMR Est: <span class="elo-now ${sortBy === 'current' ? 'elo-active-sort' : ''}">${player.currentElo || 'N/A'}</span> - Max: <span class="elo-max ${sortBy === 'max' ? 'elo-active-sort' : ''}">${player.maxElo || 'N/A'}</span>
-      </div>
-      <div class="card-last-match-row">
-        <span>Últ. partida: ${player.lastMatchDate}</span>
-        <span class="meta-separator">•</span>
-        <span>${rachaHtml}</span>
-      </div>
-      <div class="card-civs-dropdown">
-        <button type="button" class="card-civs-toggle ${isExpanded ? 'open' : ''}" title="Desplegar / ocultar últimas partidas">
-          <span class="toggle-arrow">${isExpanded ? '▼' : '▶'}</span>
-          <span>Last Matches (${player.matches.length})</span>
-        </button>
-        <div class="civs-icons-row ${isExpanded ? '' : 'hidden'}">
-          ${recentMatchesHtml || '<span style="font-size:0.8rem; color:#666;">Sin partidas recientes públicas</span>'}
+      </td>
+      <td class="col-medal">
+        ${buildMedalHtml(player)}
+      </td>
+      <td class="col-mmr" title="${mmrTooltip}">
+        <span class="${mmrClass}">${displayedMmr}</span>
+      </td>
+      <td class="col-streak">
+        ${streakHtml}
+      </td>
+      <td class="col-last-match">
+        <span class="ranking-last-date">${player.lastMatchDate}</span>
+      </td>
+      <td class="col-heroes">
+        <div class="hero-matches-row">
+          ${recentMatchesHtml || '<span class="no-matches-text">Sin partidas recientes</span>'}
         </div>
-      </div>
-      <button class="remove-player-btn" title="Quitar jugador">×</button>
+      </td>
+      <td class="col-actions">
+        <button type="button" class="row-remove-btn" title="Ocultar jugador">×</button>
+      </td>
     `;
 
-    // Toggle de últimas partidas
-    const toggleBtn = card.querySelector('.card-civs-toggle');
-    const rowEl = card.querySelector('.civs-icons-row');
-    const arrowEl = card.querySelector('.toggle-arrow');
-    toggleBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const open = rowEl.classList.toggle('hidden') === false;
-      toggleBtn.classList.toggle('open', open);
-      arrowEl.textContent = open ? '▼' : '▶';
-      if (open) expandedCardsMatches.add(player.accountId);
-      else expandedCardsMatches.delete(player.accountId);
-    });
-
-    // Click tarjeta para modal
-    card.addEventListener('click', (e) => {
-      if (e.target.closest('.remove-player-btn') || e.target.closest('.card-civs-toggle')) return;
+    // Click en la fila abre el modal detallado del jugador
+    tr.addEventListener('click', (e) => {
+      if (e.target.closest('.row-remove-btn')) return;
       if (onCardClick) onCardClick(player);
     });
 
-    // Quitar jugador
-    card.querySelector('.remove-player-btn').addEventListener('click', (e) => {
+    // Botón sutil para ocultar jugador
+    tr.querySelector('.row-remove-btn').addEventListener('click', (e) => {
       e.stopPropagation();
       if (onRemovePlayer) onRemovePlayer(player.accountId);
     });
 
-    container.appendChild(card);
+    tbody.appendChild(tr);
   });
+
+  wrapper.appendChild(table);
+  container.appendChild(wrapper);
 }
 
 /**
