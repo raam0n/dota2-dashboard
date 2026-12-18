@@ -31,7 +31,9 @@ export function renderTopHeroesView(
   periodDays = 7,
   onPeriodChange = null,
   partyFilter = 'all',
-  onPartyFilterChange = null
+  onPartyFilterChange = null,
+  selectedPlayerIds = new Set(),
+  onPlayerFilterChange = null
 ) {
   const days = HERO_PERIOD_LABELS[periodDays] ? periodDays : 7;
   const meta = HERO_PERIOD_LABELS[days];
@@ -44,8 +46,12 @@ export function renderTopHeroesView(
   const toDateStr = formatDateDDMMYYYY(nowSec);
 
   const validPlayers = (playersData || []).filter(Boolean);
+  const selectedSet = selectedPlayerIds instanceof Set ? selectedPlayerIds : new Set();
+  const activeIdSet = new Set(validPlayers.map(p => p.accountId));
+  const validSelectedIds = new Set([...selectedSet].filter(id => activeIdSet.has(id)));
+  const hasPlayerFilter = validSelectedIds.size > 0;
 
-  // Indexar partidas del grupo por matchId para complementar party_size cuando falte
+  // Indexar partidas de todo el grupo por matchId para complementar party_size cuando falte
   const matchIndex = new Map();
   validPlayers.forEach(p => {
     (p.matches || []).forEach(m => {
@@ -57,9 +63,13 @@ export function renderTopHeroesView(
     });
   });
 
+  const targetPlayers = hasPlayerFilter
+    ? validPlayers.filter(p => validSelectedIds.has(p.accountId))
+    : validPlayers;
+
   const heroMap = {};
 
-  validPlayers.forEach(p => {
+  targetPlayers.forEach(p => {
     (p.matches || []).forEach(m => {
       if (m.started && m.started >= cutoffSec && m.heroName) {
         const participants = matchIndex.get(m.matchId) || [];
@@ -123,15 +133,29 @@ export function renderTopHeroesView(
     </tr>
   `).join('');
 
+  const selectedNamesLabel = hasPlayerFilter
+    ? targetPlayers.map(p => p.name).join(', ')
+    : 'todo el grupo';
+
+  const playerPillsHtml = validPlayers.map(p => {
+    const isSelected = validSelectedIds.has(p.accountId);
+    return `
+      <button type="button" class="player-filter-pill hero-player-pill ${isSelected ? 'active' : ''}" data-player-id="${p.accountId}">
+        <img src="${p.avatar}" alt="${p.name}" class="player-filter-avatar" onerror="this.onerror=null;this.src='assets/icons/dota2-logo.png';">
+        <span>${p.name}</span>
+      </button>
+    `;
+  }).join('');
+
   container.innerHTML = `
     <div class="view-container">
       <div class="view-header-row">
         <div>
           <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-            <h2>🦸 Héroes más Jugados por el Grupo</h2>
+            <h2>🦸 Héroes más Jugados${hasPlayerFilter ? '' : ' por el Grupo'}</h2>
             <span class="weekly-period-badge">📅 ${meta.badge}</span>
           </div>
-          <p class="subtitle">Elecciones y rendimiento de héroes (${fromDateStr} al ${toDateStr}) • Filtro: <strong>${activeFilterObj.subtitle}</strong>.</p>
+          <p class="subtitle">Elecciones y rendimiento de héroes (${fromDateStr} al ${toDateStr}) • Jugadores: <strong>${selectedNamesLabel}</strong> • Filtro: <strong>${activeFilterObj.subtitle}</strong>.</p>
         </div>
         <div class="sort-toggle-group" role="group" aria-label="Filtro de período">
           <span class="sort-label">Período:</span>
@@ -139,6 +163,12 @@ export function renderTopHeroesView(
           <button type="button" class="sort-btn period-btn ${days === 30 ? 'active' : ''}" data-days="30">30 Días</button>
           <button type="button" class="sort-btn period-btn ${days === 90 ? 'active' : ''}" data-days="90">Últ. 90 Días</button>
         </div>
+      </div>
+
+      <div class="matches-player-filter-bar" style="margin-bottom:12px;">
+        <span class="matches-player-filter-label">Jugadores:</span>
+        <button type="button" class="player-filter-pill hero-player-pill ${!hasPlayerFilter ? 'active' : ''}" data-player-id="all">Todos</button>
+        ${playerPillsHtml}
       </div>
 
       <div class="heroes-party-filter-bar">
@@ -186,6 +216,23 @@ export function renderTopHeroesView(
         if (selectedFilter && selectedFilter !== activeFilter) {
           onPartyFilterChange(selectedFilter);
         }
+      });
+    });
+  }
+
+  if (onPlayerFilterChange) {
+    container.querySelectorAll('.hero-player-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const val = btn.dataset.playerId;
+        const nextSet = new Set(validSelectedIds);
+        if (val === 'all') {
+          nextSet.clear();
+        } else {
+          const pid = parseInt(val, 10);
+          if (nextSet.has(pid)) nextSet.delete(pid);
+          else nextSet.add(pid);
+        }
+        onPlayerFilterChange(nextSet);
       });
     });
   }

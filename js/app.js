@@ -11,7 +11,7 @@ import {
 } from './api.js?v=4';
 import { renderPlayersGrid, showPlayerModal } from './dashboard.js?v=3';
 import { renderWeeklyView } from './weekly.js';
-import { renderTopHeroesView } from './heroes.js?v=4';
+import { renderTopHeroesView } from './heroes.js?v=6';
 import { renderSynergyView } from './synergy.js?v=4';
 import { renderMatchesView } from './matches.js?v=5';
 
@@ -20,6 +20,7 @@ const state = {
   eloSortBy: 'current',  // 'current' | 'max'
   periodDays: 7,         // 7 | 30 | 90
   heroPartyFilter: 'all',        // 'all' | 'party' | '1' | '2' | '3' | '5'
+  heroPlayerFilterIds: new Set(), // Vacío = todos los jugadores
   synergyHeroPartyFilter: 'all', // 'all' | 'party' | '1' | '2' | '3' | '5'
   selectedSynergyPlayerId: null,
   playerIds: getActivePlayerIds(),
@@ -232,6 +233,11 @@ function handleHeroPartyFilterChange(newFilter) {
   renderCurrentView();
 }
 
+function handleHeroPlayerFilterChange(nextSet) {
+  state.heroPlayerFilterIds = nextSet;
+  renderCurrentView();
+}
+
 function handleSynergyHeroPartyFilterChange(newFilter) {
   state.synergyHeroPartyFilter = newFilter;
   renderCurrentView();
@@ -274,7 +280,9 @@ function renderCurrentView() {
       state.periodDays,
       handlePeriodChange,
       state.heroPartyFilter,
-      handleHeroPartyFilterChange
+      handleHeroPartyFilterChange,
+      state.heroPlayerFilterIds,
+      handleHeroPlayerFilterChange
     );
   } else if (state.currentTab === 'matches') {
     elements.contentArea.className = '';
