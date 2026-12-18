@@ -1,10 +1,25 @@
-import { formatDateDDMMYYYY } from './api.js';
+import { formatDateDDMMYYYY, getEffectivePartySize } from './api.js?v=4';
 
 const SYNERGY_PERIOD_LABELS = {
   7: { title: 'Últimos 7 días (Semanal)', short: '7d' },
   30: { title: 'Últimos 30 días', short: '30d' },
   90: { title: 'Últimos 90 días', short: '90d' }
 };
+
+const HERO_PARTY_FILTERS = [
+  { key: 'all', label: 'Todas' },
+  { key: 'party', label: 'En Party (2+)' },
+  { key: '1', label: '👤 Solo' },
+  { key: '2', label: '👥 Dúo' },
+  { key: '3', label: '☘️ Trío' },
+  { key: '5', label: '🖐️ Party 5' }
+];
+
+function matchesPartyFilter(effectivePartySize, filterKey) {
+  if (!filterKey || filterKey === 'all') return true;
+  if (filterKey === 'party') return effectivePartySize > 1;
+  return effectivePartySize === Number(filterKey);
+}
 
 /**
  * Renderiza la pestaña de Sinergia y Parties (exclusivo partidas Ranked)
@@ -15,7 +30,9 @@ export function renderSynergyView(
   periodDays = 7,
   selectedPlayerId = null,
   onPeriodChange = null,
-  onSelectPlayer = null
+  onSelectPlayer = null,
+  heroPartyFilter = 'all',
+  onHeroPartyFilterChange = null
 ) {
   const validPlayers = (playersData || []).filter(Boolean);
   if (validPlayers.length === 0) {
@@ -130,23 +147,19 @@ export function renderSynergyView(
   playerMatches.forEach(m => {
     if (m.won) totalWins += 1;
 
-    // Buscar qué otros jugadores del dashboard estuvieron en esta misma partida
+    // Buscar qué otros jugadores del dashboard estuvieron en el mismo equipo en esta partida
     const participants = matchIndex.get(m.matchId) || [];
     const companionsInMatch = participants
-      .filter(entry => entry.player.accountId !== currentPlayer.accountId)
+      .filter(entry => entry.player.accountId !== currentPlayer.accountId && entry.match.isRadiant === m.isRadiant)
       .map(entry => entry.player);
 
     const knownGroupCount = 1 + companionsInMatch.length;
 
-    // Clasificación según integrantes del grupo:
-    // 1 -> Solo Queue (1)
-    // 2 -> Party de 2 (Dúo)
-    // 3 -> Party de 3 (Trío)
-    // 4 -> Party de 5 (4 del grupo + 1 Random para completar, ya que Dota no permite 4 en Ranked)
-    // 5 -> Party de 5 (5 del grupo)
-    const isFourPlusOne = knownGroupCount === 4;
-    const isFullFiveGroup = knownGroupCount >= 5;
-    const effectivePartySize = knownGroupCount >= 4 ? 5 : knownGroupCount;
+    // Tamaño real de party: prioriza `party_size` de OpenDota/Valve y respalda con conteo del grupo
+    const effectivePartySize = getEffectivePartySize(m, knownGroupCount);
+    const isFullFiveGroup = effectivePartySize === 5 && knownGroupCount >= 5;
+    const isFourPlusOne = effectivePartySize === 5 && knownGroupCount < 5;
+    const externalCount = Math.max(0, effectivePartySize - knownGroupCount);
 
     if (effectivePartySize > 1) {
       totalInParty += 1;
@@ -178,31 +191,33 @@ export function renderSynergyView(
       }
     }
 
-    // Acumular héroe jugado por el jugador seleccionado
-    const heroKey = m.heroName || `Hero #${m.heroId}`;
-    if (!playerHeroesMap.has(heroKey)) {
-      playerHeroesMap.set(heroKey, {
-        name: heroKey,
-        icon: m.heroIcon,
-        img: m.heroImg,
-        games: 0,
-        wins: 0,
-        losses: 0,
-        kills: 0,
-        deaths: 0,
-        assists: 0,
-        byPartySize: { 1: 0, 2: 0, 3: 0, 5: 0 }
-      });
-    }
-    const hStat = playerHeroesMap.get(heroKey);
-    hStat.games += 1;
-    if (m.won) hStat.wins += 1;
-    else hStat.losses += 1;
-    hStat.kills += (m.kills || 0);
-    hStat.deaths += (m.deaths || 0);
-    hStat.assists += (m.assists || 0);
-    if (hStat.byPartySize[effectivePartySize] !== undefined) {
-      hStat.byPartySize[effectivePartySize] += 1;
+    // Acumular héroe jugado por el jugador seleccionado (respetando el filtro de tipo de party)
+    if (matchesPartyFilter(effectivePartySize, heroPartyFilter)) {
+      const heroKey = m.heroName || `Hero #${m.heroId}`;
+      if (!playerHeroesMap.has(heroKey)) {
+        playerHeroesMap.set(heroKey, {
+          name: heroKey,
+          icon: m.heroIcon,
+          img: m.heroImg,
+          games: 0,
+          wins: 0,
+          losses: 0,
+          kills: 0,
+          deaths: 0,
+          assists: 0,
+          byPartySize: { 1: 0, 2: 0, 3: 0, 5: 0 }
+        });
+      }
+      const hStat = playerHeroesMap.get(heroKey);
+      hStat.games += 1;
+      if (m.won) hStat.wins += 1;
+      else hStat.losses += 1;
+      hStat.kills += (m.kills || 0);
+      hStat.deaths += (m.deaths || 0);
+      hStat.assists += (m.assists || 0);
+      if (hStat.byPartySize[effectivePartySize] !== undefined) {
+        hStat.byPartySize[effectivePartySize] += 1;
+      }
     }
 
     // Actualizar estadísticas con cada compañero presente en la partida
@@ -224,11 +239,12 @@ export function renderSynergyView(
     // Registrar formación / stack si jugó en party (party > 1)
     if (effectivePartySize > 1) {
       const sortedCompNames = companionsInMatch.map(c => c.name).sort((a, b) => a.localeCompare(b));
-      const key = `P${effectivePartySize}|${sortedCompNames.join('+')}|R${isFourPlusOne ? 1 : 0}`;
+      const key = `P${effectivePartySize}|${sortedCompNames.join('+')}|E${externalCount}`;
       if (!stackCombinations.has(key)) {
         stackCombinations.set(key, {
           partySize: effectivePartySize,
           companionNames: sortedCompNames,
+          externalCount,
           isFourPlusOne,
           games: 0,
           wins: 0
@@ -279,7 +295,7 @@ export function renderSynergyView(
             <strong>${b.fullFiveGroup} PJ (${pureWr})</strong>
           </div>
           <div class="party-sub-row ${b.fourPlusOneRandom > 0 ? 'random-highlight' : ''}">
-            <span>🎲 4 del Grupo + 1 Random</span>
+            <span>🎲 Con externos / Random</span>
             <strong>${b.fourPlusOneRandom} PJ (${fourWr})</strong>
           </div>
         </div>
@@ -377,10 +393,10 @@ export function renderSynergyView(
     const membersNames = [currentPlayer.name, ...st.companionNames];
 
     let partyExtraBadge = '';
-    if (st.partySize === 5) {
-      partyExtraBadge = st.isFourPlusOne
-        ? `<span class="mini-party-tag tag-random">+ 🎲 1 Random</span>`
-        : `<span class="mini-party-tag tag-pure">5 del Grupo</span>`;
+    if (st.partySize === 5 && st.externalCount === 0) {
+      partyExtraBadge = `<span class="mini-party-tag tag-pure">5 del Grupo</span>`;
+    } else if (st.externalCount > 0) {
+      partyExtraBadge = `<span class="mini-party-tag tag-random">+ 🎲 ${st.externalCount} externo${st.externalCount > 1 ? 's' : ''}</span>`;
     }
 
     return `
@@ -503,10 +519,10 @@ export function renderSynergyView(
           </div>
         </div>
         <div class="metric-card">
-          <div class="label">🎲 Party de 5 con Random (4 + 1)</div>
+          <div class="label">🎲 Party de 5 con Externos / Random</div>
           <div class="value" style="color:#fbbf24;">${totalFourPlusOneRandom}</div>
           <div class="metric-sub">
-            4 del grupo + 1 random • WR: <strong class="${parseFloat(fourPlusOneWr) >= 50 ? 'green' : 'red'}">${totalFourPlusOneRandom > 0 ? `${fourPlusOneWr}%` : '-'}</strong>
+            Grupo + externos/random • WR: <strong class="${parseFloat(fourPlusOneWr) >= 50 ? 'green' : 'red'}">${totalFourPlusOneRandom > 0 ? `${fourPlusOneWr}%` : '-'}</strong>
           </div>
         </div>
       </div>
@@ -544,7 +560,15 @@ export function renderSynergyView(
 
       <!-- Héroes Jugados por el Jugador Seleccionado -->
       <div class="synergy-section-block">
-        <h3 class="synergy-section-title">🦸 Héroes Jugados por ${currentPlayer.name} (${periodMeta.short} • ${sortedPlayerHeroes.length} héroes)</h3>
+        <div class="section-header-with-filter">
+          <h3 class="synergy-section-title" style="margin-bottom:0;">🦸 Héroes Jugados por ${currentPlayer.name} (${periodMeta.short} • ${sortedPlayerHeroes.length} héroes)</h3>
+          <div class="sort-toggle-group party-filter-group" role="group" aria-label="Filtrar héroes por tipo de party">
+            <span class="sort-label">Party:</span>
+            ${HERO_PARTY_FILTERS.map(f => `
+              <button type="button" class="sort-btn synergy-hero-party-btn ${heroPartyFilter === f.key ? 'active' : ''}" data-party-filter="${f.key}">${f.label}</button>
+            `).join('')}
+          </div>
+        </div>
         <div style="overflow-x:auto;">
           <table class="matches-table" style="font-size:0.94rem;">
             <thead>
@@ -559,7 +583,7 @@ export function renderSynergyView(
               </tr>
             </thead>
             <tbody>
-              ${playerHeroesRowsHtml || `<tr><td colspan="7" style="text-align:center; padding:20px; color:#777;">${currentPlayer.name} no registró partidas en los últimos ${days} días.</td></tr>`}
+              ${playerHeroesRowsHtml || `<tr><td colspan="7" style="text-align:center; padding:20px; color:#777;">${currentPlayer.name} no registró partidas para este filtro de party en los últimos ${days} días.</td></tr>`}
             </tbody>
           </table>
         </div>
@@ -608,6 +632,18 @@ export function renderSynergyView(
         const pid = parseInt(btn.dataset.playerId, 10);
         if (pid && pid !== currentPlayer.accountId) {
           onSelectPlayer(pid);
+        }
+      });
+    });
+  }
+
+  // Eventos de filtro por tipo de party en tabla de héroes
+  if (onHeroPartyFilterChange) {
+    container.querySelectorAll('.synergy-hero-party-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const selectedFilter = btn.dataset.partyFilter;
+        if (selectedFilter && selectedFilter !== heroPartyFilter) {
+          onHeroPartyFilterChange(selectedFilter);
         }
       });
     });

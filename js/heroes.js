@@ -1,4 +1,4 @@
-import { formatDateDDMMYYYY } from './api.js';
+import { formatDateDDMMYYYY, getEffectivePartySize } from './api.js?v=4';
 
 const HERO_PERIOD_LABELS = {
   7: { badge: 'Acumulado Semanal (Últimos 7 días)', colHeader: 'Partidas (7d)' },
@@ -6,22 +6,68 @@ const HERO_PERIOD_LABELS = {
   90: { badge: 'Acumulado Trimestral (Últimos 90 días)', colHeader: 'Partidas (90d)' }
 };
 
+const PARTY_FILTER_OPTIONS = [
+  { key: 'all', label: 'Todas', subtitle: 'todos los tipos de party' },
+  { key: 'party', label: 'En Party (2+)', subtitle: 'partidas en party (2, 3 o 5)' },
+  { key: '1', label: '👤 Solo (1)', subtitle: 'Solo Queue' },
+  { key: '2', label: '👥 Dúo (2)', subtitle: 'Party de 2' },
+  { key: '3', label: '☘️ Trío (3)', subtitle: 'Party de 3' },
+  { key: '5', label: '🖐️ Party 5', subtitle: 'Party de 5' }
+];
+
+function matchesPartyFilter(effectivePartySize, filterKey) {
+  if (!filterKey || filterKey === 'all') return true;
+  if (filterKey === 'party') return effectivePartySize > 1;
+  return effectivePartySize === Number(filterKey);
+}
+
 /**
  * Renderiza el Top Héroes del grupo según el período seleccionado (7, 30 o 90 días)
+ * y el filtro por tipo de party.
  */
-export function renderTopHeroesView(playersData, container, periodDays = 7, onPeriodChange = null) {
+export function renderTopHeroesView(
+  playersData,
+  container,
+  periodDays = 7,
+  onPeriodChange = null,
+  partyFilter = 'all',
+  onPartyFilterChange = null
+) {
   const days = HERO_PERIOD_LABELS[periodDays] ? periodDays : 7;
   const meta = HERO_PERIOD_LABELS[days];
+  const activeFilterObj = PARTY_FILTER_OPTIONS.find(f => f.key === partyFilter) || PARTY_FILTER_OPTIONS[0];
+  const activeFilter = activeFilterObj.key;
+
   const nowSec = Date.now() / 1000;
   const cutoffSec = nowSec - (days * 24 * 60 * 60);
   const fromDateStr = formatDateDDMMYYYY(cutoffSec);
   const toDateStr = formatDateDDMMYYYY(nowSec);
 
+  const validPlayers = (playersData || []).filter(Boolean);
+
+  // Indexar partidas del grupo por matchId para complementar party_size cuando falte
+  const matchIndex = new Map();
+  validPlayers.forEach(p => {
+    (p.matches || []).forEach(m => {
+      if (!m.matchId) return;
+      if (!matchIndex.has(m.matchId)) {
+        matchIndex.set(m.matchId, []);
+      }
+      matchIndex.get(m.matchId).push({ accountId: p.accountId, isRadiant: m.isRadiant });
+    });
+  });
+
   const heroMap = {};
 
-  playersData.filter(Boolean).forEach(p => {
+  validPlayers.forEach(p => {
     (p.matches || []).forEach(m => {
       if (m.started && m.started >= cutoffSec && m.heroName) {
+        const participants = matchIndex.get(m.matchId) || [];
+        const sameTeamCount = participants.filter(entry => entry.isRadiant === m.isRadiant).length || 1;
+        const effectivePartySize = getEffectivePartySize(m, sameTeamCount);
+
+        if (!matchesPartyFilter(effectivePartySize, activeFilter)) return;
+
         if (!heroMap[m.heroName]) {
           heroMap[m.heroName] = {
             name: m.heroName,
@@ -51,7 +97,10 @@ export function renderTopHeroesView(playersData, container, periodDays = 7, onPe
       winRate: (h.wins / h.total) * 100,
       kda: `${(h.kills / h.total).toFixed(1)} / ${(h.deaths / h.total).toFixed(1)} / ${(h.assists / h.total).toFixed(1)}`
     }))
-    .sort((a, b) => b.total - a.total);
+    .sort((a, b) => {
+      if (b.total !== a.total) return b.total - a.total;
+      return b.winRate - a.winRate;
+    });
 
   const heroRows = sortedHeroes.map((h, idx) => `
     <tr>
@@ -82,13 +131,22 @@ export function renderTopHeroesView(playersData, container, periodDays = 7, onPe
             <h2>🦸 Héroes más Jugados por el Grupo</h2>
             <span class="weekly-period-badge">📅 ${meta.badge}</span>
           </div>
-          <p class="subtitle">Elecciones y rendimiento de héroes (${fromDateStr} al ${toDateStr}).</p>
+          <p class="subtitle">Elecciones y rendimiento de héroes (${fromDateStr} al ${toDateStr}) • Filtro: <strong>${activeFilterObj.subtitle}</strong>.</p>
         </div>
         <div class="sort-toggle-group" role="group" aria-label="Filtro de período">
           <span class="sort-label">Período:</span>
           <button type="button" class="sort-btn period-btn ${days === 7 ? 'active' : ''}" data-days="7">7 Días (Semanal)</button>
           <button type="button" class="sort-btn period-btn ${days === 30 ? 'active' : ''}" data-days="30">30 Días</button>
           <button type="button" class="sort-btn period-btn ${days === 90 ? 'active' : ''}" data-days="90">Últ. 90 Días</button>
+        </div>
+      </div>
+
+      <div class="heroes-party-filter-bar">
+        <div class="sort-toggle-group party-filter-group" role="group" aria-label="Filtro por tipo de party">
+          <span class="sort-label">Tipo de Party:</span>
+          ${PARTY_FILTER_OPTIONS.map(f => `
+            <button type="button" class="sort-btn hero-party-btn ${activeFilter === f.key ? 'active' : ''}" data-party-filter="${f.key}">${f.label}</button>
+          `).join('')}
         </div>
       </div>
 
@@ -104,7 +162,7 @@ export function renderTopHeroesView(playersData, container, periodDays = 7, onPe
           </tr>
         </thead>
         <tbody>
-          ${heroRows || `<tr><td colspan="6" style="text-align:center; padding:20px; color:#777;">Sin partidas registradas en los últimos ${days} días</td></tr>`}
+          ${heroRows || `<tr><td colspan="6" style="text-align:center; padding:20px; color:#777;">Sin partidas registradas para ${activeFilterObj.subtitle} en los últimos ${days} días</td></tr>`}
         </tbody>
       </table>
     </div>
@@ -116,6 +174,17 @@ export function renderTopHeroesView(playersData, container, periodDays = 7, onPe
         const selectedDays = parseInt(btn.dataset.days, 10);
         if (selectedDays && selectedDays !== days) {
           onPeriodChange(selectedDays);
+        }
+      });
+    });
+  }
+
+  if (onPartyFilterChange) {
+    container.querySelectorAll('.hero-party-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const selectedFilter = btn.dataset.partyFilter;
+        if (selectedFilter && selectedFilter !== activeFilter) {
+          onPartyFilterChange(selectedFilter);
         }
       });
     });

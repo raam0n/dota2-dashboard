@@ -8,17 +8,19 @@ import {
   getPlayerStats,
   getHeroesMap,
   fetchLiveMatches
-} from './api.js?v=2';
+} from './api.js?v=4';
 import { renderPlayersGrid, showPlayerModal } from './dashboard.js?v=3';
 import { renderWeeklyView } from './weekly.js';
-import { renderTopHeroesView } from './heroes.js';
-import { renderSynergyView } from './synergy.js';
-import { renderMatchesView } from './matches.js?v=2';
+import { renderTopHeroesView } from './heroes.js?v=4';
+import { renderSynergyView } from './synergy.js?v=4';
+import { renderMatchesView } from './matches.js?v=5';
 
 const state = {
   currentTab: 'ranking', // 'ranking' | 'weekly' | 'synergy' | 'heroes' | 'matches'
   eloSortBy: 'current',  // 'current' | 'max'
   periodDays: 7,         // 7 | 30 | 90
+  heroPartyFilter: 'all',        // 'all' | 'party' | '1' | '2' | '3' | '5'
+  synergyHeroPartyFilter: 'all', // 'all' | 'party' | '1' | '2' | '3' | '5'
   selectedSynergyPlayerId: null,
   playerIds: getActivePlayerIds(),
   playersData: [],
@@ -225,6 +227,16 @@ function handleSelectSynergyPlayer(playerId) {
   renderCurrentView();
 }
 
+function handleHeroPartyFilterChange(newFilter) {
+  state.heroPartyFilter = newFilter;
+  renderCurrentView();
+}
+
+function handleSynergyHeroPartyFilterChange(newFilter) {
+  state.synergyHeroPartyFilter = newFilter;
+  renderCurrentView();
+}
+
 function renderCurrentView() {
   if (elements.activeCountBadge) {
     elements.activeCountBadge.textContent = state.playerIds.length;
@@ -250,11 +262,20 @@ function renderCurrentView() {
       state.periodDays,
       state.selectedSynergyPlayerId,
       handlePeriodChange,
-      handleSelectSynergyPlayer
+      handleSelectSynergyPlayer,
+      state.synergyHeroPartyFilter,
+      handleSynergyHeroPartyFilterChange
     );
   } else if (state.currentTab === 'heroes') {
     elements.contentArea.className = '';
-    renderTopHeroesView(state.playersData, elements.contentArea, state.periodDays, handlePeriodChange);
+    renderTopHeroesView(
+      state.playersData,
+      elements.contentArea,
+      state.periodDays,
+      handlePeriodChange,
+      state.heroPartyFilter,
+      handleHeroPartyFilterChange
+    );
   } else if (state.currentTab === 'matches') {
     elements.contentArea.className = '';
     renderMatchesView(state.playersData, elements.contentArea);

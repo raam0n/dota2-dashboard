@@ -213,6 +213,20 @@ export async function fetchRecentMatches(accountId, forceRefresh = false) {
 }
 
 /**
+ * Calcula el tamaño efectivo de party para una partida ranked.
+ * Prioriza `party_size` provisto por OpenDota/Valve (preciso incluso si un compañero
+ * tiene perfil privado o no está en el dashboard) y usa el conteo del grupo como respaldo.
+ */
+export function getEffectivePartySize(match, knownGroupCount = 1) {
+  const apiParty = Number(match?.partySize) || 0;
+  const groupCount = Math.max(1, Number(knownGroupCount) || 1);
+  const raw = apiParty > 0 ? Math.max(apiParty, groupCount) : groupCount;
+  if (raw === 4) return 5; // Ranked no permite party de 4 (es 4 + 1 random)
+  if (raw > 5) return 5;
+  return raw;
+}
+
+/**
  * Formatea fecha dd/mm/yyyy
  */
 export function formatDateDDMMYYYY(val) {
